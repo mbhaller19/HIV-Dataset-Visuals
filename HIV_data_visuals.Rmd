@@ -1,0 +1,348 @@
+---
+title: "HIV Data Visuals"
+author: "Mackenzie Haller"
+date: "2024-06-25"
+output:
+  html_document:
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+#loading necessary packages
+library(tidyverse)
+library(readr)
+library(janitor)
+library(dplyr)
+library(knitr)
+library(ggplot2)
+library(ggridges)
+```
+
+
+
+
+```{r data-loading, include=FALSE}
+#data URL
+url <- "https://figshare.com/ndownloader/files/35249488"
+
+# Loading HIV data set, cleaning names, and updating categorical variables to factor variables
+hiv <- read_csv(url) %>%
+  clean_names() %>% 
+  mutate(
+    gender = factor(gender,levels = c(1,2),labels=c("Male","Female")), #gender is binary- creating factor to make it easier
+    ethnic = factor(ethnic, levels = c(1, 2, 3, 4), labels = c("Asian", "Afro", "Caucasian", "Other")),
+    base_drug_combo = factor(base_drug_combo, levels = c(0,1,2,3,4,5),labels = c("FTC+TDF", "3TC+ABC", "FTC+TAF", "DRV+FTC+TDF", "FTC+RTVB+TDF", "other")),
+    comp_ini = factor(comp_ini, levels = c(0,1, 2, 3),labels = c("DTG", "RAL", "EVG", "Not Applied")),
+    comp_nnrti = factor(comp_nnrti, levels = c(0,1,2,3), labels = c("NVP", "EFV", "RPV", "Not Applied")),
+    extra_pi = factor(extra_pi, levels = c(0,1,2,3,4,5), labels = c("DRV", "RTVB", "LPV", "RTV", "ATV", "Not Applied")),
+    #creating factor variables from binary variables to make it more readable for visuals
+    extra_pk_en = factor(extra_pk_en,levels = c(0,1),labels=c("FALSE","TRUE")),
+    vl_m = factor(vl_m,levels = c(0,1),labels=c("FALSE","TRUE")),
+    cd4_m = factor(cd4_m,levels = c(0,1),labels=c("FALSE","TRUE")),
+    drug_m = factor(drug_m,levels = c(0,1),labels=c("FALSE","TRUE"))
+  )
+
+```
+
+
+# Introduction
+
+The HIV data is synthetic data generated from EuResist Integrated Database.
+The following is a data dictionary and univariate visualisations for each column variable.
+
+The data is synthetic and therefore contains errors. The dataset contains values for CD4 and Viral load for all patients. We can see in the data visualisations below that 80% of Viral Load measured is FALSE and 84% of CD4 is FALSE. We have measurements for all of these values so there are errors within the data. 
+
+Number of Rows: `r nrow(hiv)`
+
+
+
+
+
+
+```{r data-dictionary,echo=FALSE}
+
+
+#removing x column since it's an index that we don't need
+hiv <- subset(hiv, select = -x1)
+
+#printing number of rows
+
+
+#creating dictionary descriptions
+description <- c("Viral Load (VL)","Absolute Count for CD4 (CD4)","Relative Count for CD4 (Rel CD4)","Gender","Ethnic", "Base Drug Combination","Complementary INI","Complementary NNRTI","Extra PI","Extra pk Enhancer (Extra pk-En)","VL Measured (VL (M))","CD4 (M)","Drug Recorded (Drug (M))","Patient ID","Timepoints")
+
+
+
+#render dictionary as table
+hiv_data_dictionary <- data.frame(
+  Description = description,
+  Data_Type = sapply(hiv,class)
+  
+)
+
+#printing out data dictionary 
+kable(hiv_data_dictionary)
+
+
+
+
+  
+
+```
+
+
+# Viral Load
+```{r viral load ,echo=FALSE}
+#plotting bar chart for gender 
+hiv %>%   
+  group_by(timepoints)%>% #grouping by months
+  summarise(mean_vl = mean(vl))%>% #finding the mean per month in order to de-duplicate
+  ggplot(aes(x=timepoints,y=mean_vl))+ 
+  geom_bar(stat="identity") + 
+  scale_y_log10() + #using a log scale to make it more readable
+  labs(title = "Average Patient Viral Load Log Over Time (Months)",x="Month",y="Mean Viral Load (log scaled)") +
+  theme_minimal() 
+
+
+#plotting a density plot of log viral load to show univariate distribution
+hiv %>% 
+  ggplot(aes(x = vl)) +
+  geom_density(fill = "skyblue", color = "blue", alpha = 0.5) +
+  labs(
+    x = "Log Viral Load",
+    y = "Density",
+    title = " Log Density Distribution of Viral Load"
+  ) +
+  scale_x_log10() +
+  theme_minimal()
+
+
+
+
+```
+
+#CD4
+```{r CD4 ,echo=FALSE}
+#plotting histogram for CD4
+hiv %>%   
+  group_by(timepoints)%>% #grouping by months
+  summarise(mean_cd4 = mean(cd4))%>% #finding the mean per month in order to de-duplicate
+  ggplot(aes(x=timepoints,y=mean_cd4))+
+  geom_bar(stat="identity") +
+  scale_y_log10() + labs(title = "Patient Average Absolute Count Over Time",x="Months",y="Mean Absolute CD4 Count (log scaled)") +
+  theme_minimal() 
+
+#plotting a density plot of log CD4 to show univariate distribution
+hiv %>% 
+  ggplot(aes(x = cd4)) +
+  geom_density(fill = "skyblue", color = "blue", alpha = 0.5) +
+  labs(
+    x = "Log CD4",
+    y = "Density",
+    title = " Log Density Distribution of CD4"
+  ) +
+  scale_x_log10() +
+  theme_minimal()
+
+
+
+```
+
+# Relavtive CD4
+```{r relative cd4 ,echo=FALSE}
+#plotting histogram for relative CD4
+hiv %>%   
+  group_by(timepoints)%>% #grouping by months
+  summarise(mean_rel_cd4 = mean(rel_cd4))%>% #finding the mean per month in order to de-duplicate
+  ggplot(aes(x=timepoints,y=mean_rel_cd4))+
+  geom_bar(stat="identity") +
+  labs(title = "Patient Average Absolute Count Over Time",x="Month",y="Mean Absolute CD4 Count (log scaled)") +
+  theme_minimal() 
+
+
+#plotting a density plot of log CD4 to show univariate distribution
+hiv %>% 
+  ggplot(aes(x = rel_cd4)) +
+  geom_density(fill = "skyblue", color = "blue", alpha = 0.5) +
+  labs(
+    x = "Log Relative CD4",
+    y = "Density",
+    title = " Log Density Distribution of Relative CD4"
+  ) +
+  scale_x_log10() +
+  theme_minimal()
+
+
+       
+```
+
+# Gender
+```{r gender ,echo=FALSE}
+#plotting bar chart for gender 
+hiv %>%
+  group_by(gender)%>% #grouping by gender
+  distinct(patient_id)%>% #de-duplicating only each patient sex once
+  ggplot(aes(x=gender,fill=gender)) +
+  geom_bar() +
+  labs(title="Count of Gender", fill = "Gender") +
+  coord_flip() #flipping coordinates to make more readable 
+
+```
+
+# Ethnic
+```{r ethnic ,echo=FALSE}
+#plotting bar chart for ethnicity 
+hiv %>%
+  group_by(ethnic)%>% #grouping by ethnicity
+  distinct(patient_id)%>%#de-duplicating only each patient sex once
+  ggplot(aes(x=ethnic,fill=ethnic)) +
+  geom_bar() + labs(title= "Ethnicity of Patients",fill = "Ethnicity") + 
+  coord_flip()
+  
+
+```
+
+# Base Drug Combo
+```{r Base Drug Combo ,echo=FALSE}
+#each patient takes different drug combos over time periods, plotting at percentages
+#createing percentages 
+ hiv %>%
+  group_by(base_drug_combo) %>% #grouping by drug combo
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% #creating a percentage since each patient can take different drug combos over time
+ggplot( aes(x = reorder(base_drug_combo,percentage), y = percentage, fill = base_drug_combo)) + #desc order 
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 2.5, color = "black") + #adding in percentage lables 
+  labs(title = "Base Drug Combonations by Percentage") +
+  coord_flip()
+
+```
+
+# Complementary INI
+```{r Complementary INI ,echo=FALSE}
+
+#creating percentage chart for complimentary INI 
+ hiv %>%
+  group_by(comp_ini) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% #adding in percentage
+ggplot( aes(x =reorder(comp_ini, percentage), y = percentage, fill = comp_ini)) + #desc order
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 2.5, color = "black") +
+  labs(title = "Complementory INI by Percentage",x = "Percentage Complementary INI",y= "Percentage",fill="Percentage Complementary INI") +
+  coord_flip()
+
+```
+
+# Complementary NNRTI
+```{r Complementary NNRTI ,echo=FALSE}
+ #creating percentage chart for complimentary NNRTI
+hiv %>%
+  group_by(comp_nnrti) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+ggplot( aes(x = comp_nnrti, y = percentage, fill = comp_nnrti)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 2.5, color = "black") +
+  labs(title = "Complementary NNRTI by Percentage",x ="Complementory NNRTI",fill = "Comp NNRTI") +
+  scale_fill_brewer(palette="Spectral") +
+  coord_flip()
+
+```
+
+# Extra PI
+```{r Extra PI ,echo=FALSE}
+ #creating percentage chart for complimentary Extra PI
+hiv %>%
+  group_by(extra_pi) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+  ggplot( aes(x =reorder(extra_pi, percentage), y = percentage, fill = extra_pi)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 3, color = "black") +
+  labs(title = "Extra PI by Percentage",x ="Extra PI",fill = "Extra PI Percentage") + 
+  coord_flip() +
+  scale_fill_brewer()+ #adding in blue color scheme 
+  theme_minimal()
+  
+
+```
+
+
+# Extra pk Enhancer
+
+```{r Extra pk Enhancer (Extra pk-En) ,echo=FALSE}
+ #creating percentage chart for complimentary Extra PI
+hiv %>%
+  group_by(extra_pk_en) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+  ggplot( aes(x =extra_pk_en, y = percentage, fill = extra_pk_en)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 3, color = "black") +
+  labs(title = "Extra pk Enhancer (Extra pk-En)",x ="Extra pk Enhancer (Extra pk-En)", y= "Percentage",fill = "Extra pk Enhancer (Extra pk-En)") + 
+  theme_minimal()
+  
+
+```
+
+# VL Measured (VL (M))
+```{r VL Measured (VL (M)) ,echo=FALSE}
+ #creating percentage chart for complimentary Extra PI
+hiv %>%
+  group_by(vl_m) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+  ggplot( aes(x =vl_m, y = percentage, fill = vl_m)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 3, color = "black") +
+  labs(title = "Viral Load Measured",x ="Viral Load Measured",fill = "Viral Load Measured") + 
+  theme_minimal()
+  
+
+```
+This shows that viral load was not measured in around 83% of cases, however, we have data for all patients at all timepoints for viral load.
+# CD4 (M)
+```{r CD4 (M) ,echo=FALSE}
+ #creating percentage chart for complimentary Extra PI
+hiv %>%
+  group_by(cd4_m) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+  ggplot( aes(x = cd4_m, y = percentage, fill = cd4_m)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 3, color = "black") +
+  labs(title = "CD4 Measured",x ="CD4 Measured",fill = "CD4 Measured") + 
+  theme_minimal()
+
+  
+
+```
+This shows that CD4 was not measured in around 83% of cases, however, we have data for all patients at all timepoints for CD4.
+
+# Drug Recorded (Drug (M)
+```{r Drug Recorded (Drug (M)) ,echo=FALSE}
+ #creating percentage chart for complimentary Extra PI
+hiv %>%
+  group_by(drug_m) %>%
+  summarise(count = n()) %>%
+  mutate(percentage = count / sum(count) * 100) %>% 
+  ggplot( aes(x = drug_m, y = percentage, fill = drug_m)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste(round(percentage, 2), "%")), vjust = -1, size = 3, color = "black") +
+  labs(title = "Drug Recorded ",x ="Drug Recorded", y = "Percentage",fill = "Drug Recorded") + 
+  theme_minimal()
+
+
+```
+The drug is recorded for all data. This plot shows that around 16% of data is missing, however, we have data in our set for all drugs. 
+
+
+
+# Patient ID:
+  Contains arbitrary Patient ID values, so visualisation not appropriate. 
+
+# Timepoints:
+  Contains arbitrary timepoint values, so visualisation not appropriate. 
+  
